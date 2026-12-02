@@ -8,6 +8,7 @@ import { findCategory } from "@/data/categories"
 import type { Address, BookingData, UrgencyLevel } from "@/types/booking"
 import { Icon } from "@/components/ui/Icon"
 import { SimpleMap } from "@/components/ui/SimpleMap"
+import { formatBookingAddress, isValidSouthAfricanPostalCode } from "@/lib/booking-address"
 import {
   searchAddresses,
   type GeocodeResult,
@@ -122,22 +123,23 @@ function ChoiceCard({
 
 interface AddressInputProps {
   label: string
+  idPrefix: string
   value?: Address
   onChange: (address: Address) => void
   error?: string
 }
 
-function AddressInput({ label, value, onChange, error }: AddressInputProps) {
+function AddressInput({ label, idPrefix, value, onChange, error }: AddressInputProps) {
   const [query, setQuery] = useState(value?.formattedAddress ?? "")
   const [results, setResults] = useState<GeocodeResult[]>([])
   const [searching, setSearching] = useState(false)
   const [searchError, setSearchError] = useState("")
-  const [manual, setManual] = useState(value?.verificationStatus !== "verified" && !!value)
   const [showMap, setShowMap] = useState(false)
   const [fields, setFields] = useState({
     streetAddress: value?.streetAddress ?? "",
     suburb: value?.suburb ?? "",
     city: value?.city ?? "",
+    postalCode: value?.postalCode ?? "",
     buildingOrComplex: value?.buildingOrComplex ?? "",
     unitNumber: value?.unitNumber ?? "",
     accessInstructions: value?.accessInstructions ?? "",
@@ -150,13 +152,23 @@ function AddressInput({ label, value, onChange, error }: AddressInputProps) {
       streetAddress: value?.streetAddress ?? "",
       suburb: value?.suburb ?? "",
       city: value?.city ?? "",
+      postalCode: value?.postalCode ?? "",
       buildingOrComplex: value?.buildingOrComplex ?? "",
       unitNumber: value?.unitNumber ?? "",
       accessInstructions: value?.accessInstructions ?? "",
     })
-    setQuery(value?.formattedAddress ?? "")
-    setManual(value?.verificationStatus !== "verified" && !!value)
-  }, [value?.streetAddress, value?.suburb, value?.city, value?.formattedAddress, value?.verificationStatus])
+    if (value?.verificationStatus === "verified") setQuery(value.formattedAddress ?? "")
+  }, [
+    value?.streetAddress,
+    value?.suburb,
+    value?.city,
+    value?.postalCode,
+    value?.buildingOrComplex,
+    value?.unitNumber,
+    value?.accessInstructions,
+    value?.formattedAddress,
+    value?.verificationStatus,
+  ])
 
   const runSearch = useCallback(async (text: string) => {
     const trimmed = text.trim()
@@ -179,14 +191,14 @@ function AddressInput({ label, value, onChange, error }: AddressInputProps) {
       if (response.error === "rate_limited") {
         setSearchError("Address search is temporarily rate-limited. Please try again shortly.")
       } else if (response.error === "network_error" || response.error === "service_error") {
-        setSearchError("Address search is unavailable. You can enter the address manually.")
+        setSearchError("Address search is unavailable. Enter the required fields below.")
       } else if (!response.results.length) {
-        setSearchError("No matching addresses found. Try a more specific search or enter it manually.")
+        setSearchError("No matching addresses found. Try a more specific search or complete the required fields below.")
       }
     } catch {
       if (currentRequest === requestId.current) {
         setResults([])
-        setSearchError("Address search is unavailable. You can enter the address manually.")
+        setSearchError("Address search is unavailable. Enter the required fields below.")
       }
     } finally {
       if (currentRequest === requestId.current) setSearching(false)
@@ -216,16 +228,16 @@ function AddressInput({ label, value, onChange, error }: AddressInputProps) {
       streetAddress: result.streetAddress,
       suburb: result.suburb ?? "",
       city: result.city ?? "",
+      postalCode: (result.postalCode ?? "").replace(/\D/g, "").slice(0, 4),
     }
     setFields(nextFields)
     setQuery(result.formattedAddress)
     setResults([])
-    setManual(false)
     setSearchError("")
     onChange({
       label,
       ...nextFields,
-      formattedAddress: result.formattedAddress,
+      formattedAddress: formatBookingAddress({ label, ...nextFields }),
       latitude: result.latitude,
       longitude: result.longitude,
       providerPlaceId: result.placeId,
@@ -236,18 +248,13 @@ function AddressInput({ label, value, onChange, error }: AddressInputProps) {
   const updateManualField = (key: keyof typeof fields, nextValue: string) => {
     const next = { ...fields, [key]: nextValue }
     setFields(next)
-    const formattedAddress = [
-      next.unitNumber,
-      next.buildingOrComplex,
-      next.streetAddress,
-      next.suburb,
-      next.city,
-    ].filter(Boolean).join(", ")
-    setQuery(formattedAddress)
+    setQuery("")
+    setResults([])
+    setSearchError("")
     onChange({
       label,
       ...next,
-      formattedAddress,
+      formattedAddress: formatBookingAddress({ label, ...next }),
       verificationStatus: "unverified",
     })
   }
@@ -261,7 +268,7 @@ function AddressInput({ label, value, onChange, error }: AddressInputProps) {
 
   return (
     <div className="space-y-3">
-      <label className="block text-sm font-semibold text-slate-800">{label} <span className="text-rose-600">*</span></label>
+      <label className="block text-sm font-semibold text-slate-800">{label}</label>
       <div className="relative">
         <div className="flex gap-2">
           <div className="relative min-w-0 flex-1">
@@ -272,10 +279,9 @@ function AddressInput({ label, value, onChange, error }: AddressInputProps) {
               value={query}
               onChange={(event) => {
                 setQuery(event.target.value)
-                setManual(false)
               }}
-              onFocus={() => setManual(false)}
-              placeholder="Search street, suburb or building"
+              onFocus={() => setSearchError("")}
+              placeholder="Optional: search to fill the address fields"
               className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
             />
           </div>
@@ -312,47 +318,37 @@ function AddressInput({ label, value, onChange, error }: AddressInputProps) {
       {searchError && <p className="text-sm text-amber-700">{searchError}</p>}
       {error && <p className="text-sm text-rose-600">{error}</p>}
 
-      <button
-        type="button"
-        onClick={() => {
-          setManual((current) => !current)
-          setResults([])
-          setSearchError("")
-        }}
-        className="text-sm font-medium text-emerald-700 hover:text-emerald-900"
-      >
-        {manual ? "Use address search instead" : "Can't find the address? Enter it manually"}
-      </button>
-
-      {manual && (
-        <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-600">Street address *</label>
-            <input value={fields.streetAddress} onChange={(e) => updateManualField("streetAddress", e.target.value)} placeholder="Street number and name" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600">Suburb *</label>
-            <input value={fields.suburb} onChange={(e) => updateManualField("suburb", e.target.value)} placeholder="Suburb" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600">City *</label>
-            <input value={fields.city} onChange={(e) => updateManualField("city", e.target.value)} placeholder="City" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600">Building / complex</label>
-            <input value={fields.buildingOrComplex} onChange={(e) => updateManualField("buildingOrComplex", e.target.value)} placeholder="Optional" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600">Unit number</label>
-            <input value={fields.unitNumber} onChange={(e) => updateManualField("unitNumber", e.target.value)} placeholder="Optional" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-600">Access instructions</label>
-            <input value={fields.accessInstructions} onChange={(e) => updateManualField("accessInstructions", e.target.value)} placeholder="Gate code, entrance or other helpful details" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
-          </div>
-          <p className="sm:col-span-2 text-xs text-slate-500">Manually entered addresses are saved as unverified. Please make sure the details are accurate.</p>
+      <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <label htmlFor={`${idPrefix}-street`} className="mb-1 block text-xs font-semibold text-slate-600">Street address *</label>
+          <input id={`${idPrefix}-street`} value={fields.streetAddress} onChange={(e) => updateManualField("streetAddress", e.target.value)} placeholder="Street number and name" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
         </div>
-      )}
+        <div>
+          <label htmlFor={`${idPrefix}-suburb`} className="mb-1 block text-xs font-semibold text-slate-600">Suburb *</label>
+          <input id={`${idPrefix}-suburb`} value={fields.suburb} onChange={(e) => updateManualField("suburb", e.target.value)} placeholder="Suburb" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label htmlFor={`${idPrefix}-city`} className="mb-1 block text-xs font-semibold text-slate-600">City *</label>
+          <input id={`${idPrefix}-city`} value={fields.city} onChange={(e) => updateManualField("city", e.target.value)} placeholder="City" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label htmlFor={`${idPrefix}-postal-code`} className="mb-1 block text-xs font-semibold text-slate-600">Postal code *</label>
+          <input id={`${idPrefix}-postal-code`} value={fields.postalCode} maxLength={4} inputMode="numeric" onChange={(e) => updateManualField("postalCode", e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="4 digits" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label htmlFor={`${idPrefix}-building`} className="mb-1 block text-xs font-semibold text-slate-600">Building / complex</label>
+          <input id={`${idPrefix}-building`} value={fields.buildingOrComplex} onChange={(e) => updateManualField("buildingOrComplex", e.target.value)} placeholder="Optional" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label htmlFor={`${idPrefix}-unit`} className="mb-1 block text-xs font-semibold text-slate-600">Unit number</label>
+          <input id={`${idPrefix}-unit`} value={fields.unitNumber} onChange={(e) => updateManualField("unitNumber", e.target.value)} placeholder="Optional" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
+        </div>
+        <div className="sm:col-span-2">
+          <label htmlFor={`${idPrefix}-instructions`} className="mb-1 block text-xs font-semibold text-slate-600">Delivery instructions</label>
+          <input id={`${idPrefix}-instructions`} value={fields.accessInstructions} onChange={(e) => updateManualField("accessInstructions", e.target.value)} placeholder="Optional instructions for this address" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-500" />
+        </div>
+        <p className="sm:col-span-2 text-xs text-slate-500">All four required address fields must be complete. Postal codes are four digits.</p>
+      </div>
 
       {value?.streetAddress && (
         <div className={`rounded-xl border p-3 ${verified ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50"}`}>
@@ -363,7 +359,7 @@ function AddressInput({ label, value, onChange, error }: AddressInputProps) {
             </span>
           </div>
           <p className={`mt-1 text-sm ${verified ? "text-emerald-800" : "text-amber-800"}`}>
-            {[value.streetAddress, value.suburb, value.city].filter(Boolean).join(", ")}
+            {formatBookingAddress(value)}
           </p>
           {hasCoordinates && (
             <button type="button" onClick={() => setShowMap((current) => !current)} className="mt-2 text-xs font-semibold text-emerald-800 underline">
@@ -480,11 +476,21 @@ export default function BookingPage() {
       }
     }
 
-    if (!collection?.streetAddress.trim() || !collection.suburb.trim() || !collection.city.trim()) {
-      next.collection = "Enter a street address, suburb and city."
+    if (
+      !collection?.streetAddress.trim()
+      || !collection.suburb.trim()
+      || !collection.city.trim()
+      || !isValidSouthAfricanPostalCode(collection.postalCode)
+    ) {
+      next.collection = "Enter a street address, suburb, city and valid four-digit postal code."
     }
-    if (!destination?.streetAddress.trim() || !destination.suburb.trim() || !destination.city.trim()) {
-      next.destination = "Enter a street address, suburb and city."
+    if (
+      !destination?.streetAddress.trim()
+      || !destination.suburb.trim()
+      || !destination.city.trim()
+      || !isValidSouthAfricanPostalCode(destination.postalCode)
+    ) {
+      next.destination = "Enter a street address, suburb, city and valid four-digit postal code."
     }
     if (!preferredDate) {
       next.preferredDate = "Please select a date."
@@ -700,26 +706,26 @@ export default function BookingPage() {
                 </div>
               )}
 
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <h3 className="font-semibold text-slate-900">Collection address</h3>
-                  <p className="mt-1 text-sm text-slate-600">{[collection?.streetAddress, collection?.suburb, collection?.city].filter(Boolean).join(", ")}</p>
-                  <p className={`mt-1 text-xs font-medium ${collection?.verificationStatus === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
-                    {collection?.verificationStatus === "verified" ? "Map selected" : "Manually entered / unverified"}
-                  </p>
+              <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-slate-900">Pickup address</h3>
+                    <p className="mt-1 break-words text-sm text-slate-600">{formatBookingAddress(collection)}</p>
+                    <p className={`mt-1 text-xs font-medium ${collection?.verificationStatus === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
+                      {collection?.verificationStatus === "verified" ? "Map selected" : "Manually entered / unverified"}
+                    </p>
+                  </div>
                 </div>
-                <button type="button" onClick={() => setStep(0)} className="text-sm font-semibold text-emerald-700 hover:underline">Edit</button>
-              </div>
-
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <h3 className="font-semibold text-slate-900">Destination address</h3>
-                  <p className="mt-1 text-sm text-slate-600">{[destination?.streetAddress, destination?.suburb, destination?.city].filter(Boolean).join(", ")}</p>
-                  <p className={`mt-1 text-xs font-medium ${destination?.verificationStatus === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
-                    {destination?.verificationStatus === "verified" ? "Map selected" : "Manually entered / unverified"}
-                  </p>
+                <div className="mt-4 flex items-start justify-between gap-4 border-t border-emerald-100 pt-4">
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-slate-900">Destination address</h3>
+                    <p className="mt-1 break-words text-sm text-slate-600">{formatBookingAddress(destination)}</p>
+                    <p className={`mt-1 text-xs font-medium ${destination?.verificationStatus === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
+                      {destination?.verificationStatus === "verified" ? "Map selected" : "Manually entered / unverified"}
+                    </p>
+                  </div>
+                  <button type="button" onClick={() => setStep(0)} className="shrink-0 text-sm font-semibold text-emerald-700 hover:underline">Edit</button>
                 </div>
-                <button type="button" onClick={() => setStep(0)} className="text-sm font-semibold text-emerald-700 hover:underline">Edit</button>
               </div>
 
               <div className="flex items-start justify-between gap-4">
@@ -807,9 +813,9 @@ export default function BookingPage() {
               <section className={panelClass}>
                 <SectionHeading icon="MapPin" title="Where should the task happen?" description="Add both addresses so the tasker knows where to collect and where to go." />
                 <div className="space-y-6">
-                  <AddressInput label="Collection location" value={collection} onChange={setCollection} error={errors.collection} />
+                  <AddressInput label="Pickup address" idPrefix="pickup" value={collection} onChange={setCollection} error={errors.collection} />
                   <div className="border-t border-dashed border-slate-200" />
-                  <AddressInput label="Delivery destination" value={destination} onChange={setDestination} error={errors.destination} />
+                  <AddressInput label="Destination address" idPrefix="destination" value={destination} onChange={setDestination} error={errors.destination} />
                 </div>
               </section>
 

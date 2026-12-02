@@ -1,7 +1,8 @@
 
 import { createServerClient } from '@supabase/ssr';
 import { NextRequest, NextResponse } from 'next/server';
-import type { BookingData } from '@/types/booking';
+import type { Address, BookingData } from '@/types/booking';
+import { formatBookingAddress, isValidSouthAfricanPostalCode } from '@/lib/booking-address';
 
 // Get today's date using South African time.
 function getSaTodayIso(): string {
@@ -22,6 +23,22 @@ function getDatabaseErrorMessage(error: any): string {
     .filter(Boolean)
     .join(' ')
     .toLowerCase();
+}
+
+function hasRequiredAddressParts(address?: Address | null): boolean {
+  return Boolean(
+    typeof address?.streetAddress === 'string'
+    && address.streetAddress.trim()
+    && typeof address.suburb === 'string'
+    && address.suburb.trim()
+    && typeof address.city === 'string'
+    && address.city.trim()
+    && isValidSouthAfricanPostalCode(address.postalCode)
+  );
+}
+
+function cleanText(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
 }
 
 export async function POST(request: NextRequest) {
@@ -166,19 +183,16 @@ export async function POST(request: NextRequest) {
       validationErrors.push('Preferred time is required.');
     }
 
-    const isParcelCategory = [
-      'parcel-pickup',
-      'document-delivery',
-    ].includes(bookingData.categoryId);
+    if (!hasRequiredAddressParts(bookingData.pickupAddress)) {
+      validationErrors.push(
+        'Pickup address needs a street, suburb, city and four-digit postal code.'
+      );
+    }
 
-    if (isParcelCategory) {
-      if (!bookingData.pickupAddress?.streetAddress?.trim()) {
-        validationErrors.push('Collection location is required.');
-      }
-
-      if (!bookingData.destinationAddress?.streetAddress?.trim()) {
-        validationErrors.push('Delivery destination is required.');
-      }
+    if (!hasRequiredAddressParts(bookingData.destinationAddress)) {
+      validationErrors.push(
+        'Destination address needs a street, suburb, city and four-digit postal code.'
+      );
     }
 
     // 7. Validate pricing.
@@ -247,14 +261,27 @@ export async function POST(request: NextRequest) {
 
     // 8. Build details JSONB.
     // Pricing values remain in their dedicated database columns.
+    const pickupInstructions = cleanText(bookingData.pickupAddress?.accessInstructions);
+    const destinationInstructions = cleanText(bookingData.destinationAddress?.accessInstructions);
+    const specialInstructions = [
+      cleanText(bookingData.specialInstructions),
+      pickupInstructions ? `Pickup delivery instructions: ${pickupInstructions}` : '',
+      destinationInstructions ? `Destination delivery instructions: ${destinationInstructions}` : '',
+    ].filter(Boolean).join('\n');
+
     const details = {
       preferredDate: bookingData.preferredDate,
       preferredTime: bookingData.preferredTime,
       customDetails: bookingData.customDetails || '',
       handling: bookingData.handling || 'standard',
       urgency: bookingData.urgency || 'standard',
-      specialInstructions:
-        bookingData.specialInstructions || '',
+      pickupSuburb: bookingData.pickupAddress?.suburb?.trim() || '',
+      pickupCity: bookingData.pickupAddress?.city?.trim() || '',
+      pickupPostalCode: bookingData.pickupAddress?.postalCode?.trim() || '',
+      destinationSuburb: bookingData.destinationAddress?.suburb?.trim() || '',
+      destinationCity: bookingData.destinationAddress?.city?.trim() || '',
+      destinationPostalCode: bookingData.destinationAddress?.postalCode?.trim() || '',
+      specialInstructions,
     };
 
     // 9. Create task and configure pricing atomically.
@@ -264,10 +291,8 @@ export async function POST(request: NextRequest) {
         p_category_id: bookingData.categoryId,
         p_title: bookingData.taskTitle.trim(),
         p_description: bookingData.taskDescription || null,
-        p_pickup_address:
-          bookingData.pickupAddress?.streetAddress || '',
-        p_destination_address:
-          bookingData.destinationAddress?.streetAddress || '',
+        p_pickup_address: formatBookingAddress(bookingData.pickupAddress),
+        p_destination_address: formatBookingAddress(bookingData.destinationAddress),
         p_details: details,
         p_pricing_mode: pricingMode,
         p_offered_price:

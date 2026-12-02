@@ -24,6 +24,7 @@ export interface Address {
   label: string
   city: string
   suburb: string
+  postalCode?: string
   streetAddress: string
   buildingOrComplex?: string
   unitNumber?: string
