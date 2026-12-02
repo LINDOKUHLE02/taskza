@@ -1,0 +1,1 @@
+export type { TaskMessage, TaskMessageInsert, TaskMessage as MessageRow } from "@/lib/supabase";

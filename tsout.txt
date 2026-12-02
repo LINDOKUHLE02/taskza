@@ -1,0 +1,2 @@
+src/contexts/AuthContext.tsx(278,10): error TS1005: '}' expected.
+src/lib/supabase.ts(67,69): error TS1110: Type expected.

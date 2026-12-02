@@ -1,0 +1,168 @@
+/*
+ * TaskZA - Premium Design System
+ * Primary navy: #071D34 | Emerald: #4ADE80 | Dark green: #059669
+ * White: #FFFFFF | Off-white: #F8FAFC
+ */
+@import "tailwindcss";
+
+@theme inline {
+  /* Custom solid colors */
+  --color-navy: #071d34;
+  --color-navy-light: #0a2640;
+  --color-emerald: #4ade80;
+  --color-emerald-dark: #059669;
+  --color-blue: #0ea5e9;
+  --color-off-white: #f8fafc;
+  --color-text: #1e293b;
+  --color-text-secondary: #64748b;
+  --color-border: #e2e8f0;
+  --color-background: #ffffff;
+  --color-white: #ffffff;
+
+  /* Emerald palette (overriding default for #4ade80 base) */
+  --color-emerald-50: #ecfdf5;
+  --color-emerald-100: #d1fae5;
+  --color-emerald-200: #a7f3d0;
+  --color-emerald-300: #6ee7b7;
+  --color-emerald-400: #4ade80;
+  --color-emerald-500: #10b981;
+  --color-emerald-600: #059669;
+  --color-emerald-700: #047857;
+  --color-emerald-800: #065f46;
+  --color-emerald-900: #064e3a;
+
+  /* Font family */
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+
+  /* Container sizes */
+  --container-xs: 36rem;
+  --container-sm: 48rem;
+  --container-md: 64rem;
+  --container-lg: 80rem;
+  --container-xl: 96rem;
+  --container-2xl: 104rem;
+}
+
+@layer base {
+  * {
+    border-color: theme(colors.border);
+  }
+  body {
+    background: theme(colors.background);
+    color: theme(colors.text);
+    font-family: var(--font-sans);
+  }
+  a {
+    @apply text-inherit no-underline;
+  }
+  a:hover {
+    @apply text-emerald;
+  }
+}
+
+/* Navbar active link underline animation */
+.nav-link-active {
+  position: relative;
+}
+.nav-link-active::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background-color: theme(colors.emerald);
+  border-radius: 9999px;
+  opacity: 0;
+  transition: opacity 0.2s ease-in-out;
+}
+.nav-link-active:hover::after,
+.nav-link-active.active::after {
+  opacity: 1;
+}
+
+/* Hero section */
+.hero-section {
+  @apply relative overflow-hidden;
+}
+
+/* Booking card overlap */
+.booking-card-overlap {
+  position: relative;
+  margin-top: -2rem;
+  z-index: 10;
+}
+
+/* Category card hover */
+.category-card:hover {
+  @apply scale-105 shadow-xl;
+}
+
+/* Trust indicators */
+.trust-indicator {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Floating location card */
+.floating-card {
+  position: absolute;
+  top: 16px;
+  right: -24px;
+  z-index: 10;
+  background: rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem;
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 500;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
+}
+
+/* Step number badge */
+.step-badge {
+  @apply flex h-10 w-10 items-center justify-center rounded-full bg-navy text-white font-bold text-lg;
+}
+
+/* Badge styles */
+.badge-instant {
+  @apply bg-emerald text-white font-semibold text-xs px-3 py-1 rounded-full;
+}
+.badge-flexible {
+  @apply bg-blue text-white font-semibold text-xs px-3 py-1 rounded-full;
+}
+
+/* Demo content label */
+.demo-label {
+  @apply inline-block bg-yellow-100 text-yellow-800 text-xs font-medium px-2.5 py-0.5 rounded-full;
+}
+
+/* Arrow button for cards */
+.arrow-btn {
+  @apply flex items-center justify-center w-12 h-12 rounded-full bg-gray-100 hover:bg-emerald transition-colors duration-300;
+}
+.arrow-btn svg {
+  @apply text-navy transition-colors duration-300;
+}
+.arrow-btn.group:hover svg {
+  color: #ffffff;
+}
+
+/* Rating stars */
+.rating-stars {
+  color: theme(colors.yellow.400);
+}
+
+/* Mobile nav overlay */
+.mobile-nav-overlay {
+  @apply fixed inset-0 z-50 bg-black/50 backdrop-blur-sm;
+}
+.mobile-nav-panel {
+  @apply fixed top-0 right-0 z-[60] h-full w-80 bg-navy shadow-2xl transform transition-transform duration-300 ease-in-out overflow-y-auto;
+}
+.mobile-nav-panel.hidden {
+  transform: translateX(100%);
+}
