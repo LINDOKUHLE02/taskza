@@ -1,6 +1,143 @@
--- tables and columns
-select table_name, column_name, data_type, is_nullable
-from information_schema.columns
-where table_schema = 'public'
-order by table_name, ordinal_position;
-
+table_name,column_name,data_type,is_nullable
+administrators,id,uuid,NO
+administrators,user_id,uuid,NO
+administrators,created_at,timestamp with time zone,NO
+administrators,created_by,uuid,YES
+fuel_import_batches,id,uuid,NO
+fuel_import_batches,site,text,NO
+fuel_import_batches,period_start,timestamp without time zone,YES
+fuel_import_batches,period_end,timestamp without time zone,YES
+fuel_import_batches,inserted,integer,YES
+fuel_import_batches,updated,integer,YES
+fuel_import_batches,unchanged,integer,YES
+fuel_import_batches,unmapped_rows,integer,YES
+fuel_import_batches,zero_litre_rows,integer,YES
+fuel_import_batches,total_rows,integer,YES
+fuel_transactions,id,bigint,NO
+fuel_transactions,site,text,NO
+fuel_transactions,vehicle_id,uuid,YES
+fuel_transactions,klervi_vehicle_id,text,YES
+fuel_transactions,shift_date,date,YES
+fuel_transactions,occurred_at,timestamp without time zone,YES
+fuel_transactions,shift,text,YES
+fuel_transactions,driver,text,YES
+fuel_transactions,product,text,YES
+fuel_transactions,litres,numeric,YES
+fuel_transactions,odometer,numeric,YES
+fuel_transactions,pump,text,YES
+fuel_transactions,dest_type,text,YES
+fuel_transactions,unauthorized_refueling,boolean,YES
+fuel_transactions,created_manually,boolean,YES
+fuel_transactions,modified,boolean,YES
+fuel_transactions,meter_was_forced,boolean,YES
+fuel_transactions,meter_hours,numeric,YES
+fuel_transactions,meter_km,numeric,YES
+fuel_transactions,zero_litre,boolean,YES
+fuel_transactions,imported_by,text,YES
+fuel_transactions,raw_row,jsonb,YES
+fuel_vehicle_map,site,text,NO
+fuel_vehicle_map,klervi_vehicle_id,text,NO
+fuel_vehicle_map,asset_id,uuid,YES
+fuel_vehicle_map,category,text,YES
+fuel_vehicle_map,meter_unit,text,YES
+fuel_vehicle_map,status,text,YES
+notifications,id,uuid,NO
+notifications,recipient_id,uuid,NO
+notifications,notification_type,text,NO
+notifications,title,text,NO
+notifications,message,text,NO
+notifications,action_url,text,YES
+notifications,metadata,jsonb,NO
+notifications,read_at,timestamp with time zone,YES
+notifications,created_at,timestamp with time zone,NO
+profiles,id,uuid,NO
+profiles,full_name,text,NO
+profiles,email,text,NO
+profiles,role,text,NO
+profiles,created_at,timestamp with time zone,NO
+profiles,avatar_path,text,YES
+profiles,phone,text,YES
+profiles,suburb,text,YES
+profiles,bio,text,YES
+profiles,skills,ARRAY,NO
+profiles,hourly_rate,numeric,YES
+profiles,is_available,boolean,NO
+profiles,verification_status,text,NO
+profiles,notifications,jsonb,NO
+profiles,deletion_requested_at,timestamp with time zone,YES
+profiles,updated_at,timestamp with time zone,NO
+profiles,city,text,YES
+task_events,id,uuid,NO
+task_events,task_id,uuid,NO
+task_events,actor_id,uuid,YES
+task_events,kind,text,NO
+task_events,message,text,YES
+task_events,created_at,timestamp with time zone,NO
+task_incidents,id,uuid,NO
+task_incidents,task_id,uuid,NO
+task_incidents,reporter_id,uuid,NO
+task_incidents,kind,text,NO
+task_incidents,message,text,YES
+task_incidents,status,text,NO
+task_incidents,created_at,timestamp with time zone,NO
+task_incidents,resolved_at,timestamp with time zone,YES
+task_locations,task_id,uuid,NO
+task_locations,tasker_id,uuid,NO
+task_locations,lat,double precision,NO
+task_locations,lng,double precision,NO
+task_locations,heading,double precision,YES
+task_locations,accuracy,double precision,YES
+task_locations,updated_at,timestamp with time zone,NO
+task_messages,id,uuid,NO
+task_messages,task_id,uuid,NO
+task_messages,sender_id,uuid,NO
+task_messages,message,text,NO
+task_messages,created_at,timestamp with time zone,NO
+task_offers,id,uuid,NO
+task_offers,task_id,uuid,NO
+task_offers,tasker_id,uuid,NO
+task_offers,amount,numeric,NO
+task_offers,status,text,NO
+task_offers,created_at,timestamp with time zone,NO
+task_offers,expires_at,timestamp with time zone,NO
+task_offers,responded_at,timestamp with time zone,YES
+task_reviews,id,uuid,NO
+task_reviews,task_id,uuid,NO
+task_reviews,reviewer_id,uuid,NO
+task_reviews,reviewee_id,uuid,NO
+task_reviews,rating,integer,NO
+task_reviews,comment,text,YES
+task_reviews,created_at,timestamp with time zone,NO
+tasker_profiles,user_id,uuid,NO
+tasker_profiles,approval_status,text,NO
+tasker_profiles,bio,text,YES
+tasker_profiles,service_area,text,YES
+tasker_profiles,created_at,timestamp with time zone,NO
+tasker_profiles,approved,boolean,NO
+tasker_profiles,province,text,YES
+tasker_profiles,city,text,YES
+tasker_profiles,application_data,jsonb,YES
+tasker_profiles,intro,text,YES
+tasker_profiles,languages,ARRAY,YES
+tasks,id,uuid,NO
+tasks,customer_id,uuid,NO
+tasks,category_id,text,NO
+tasks,title,text,NO
+tasks,description,text,YES
+tasks,pickup_address,text,YES
+tasks,destination_address,text,YES
+tasks,requested_at,timestamp with time zone,YES
+tasks,details,jsonb,NO
+tasks,status,text,NO
+tasks,created_at,timestamp with time zone,NO
+tasks,updated_at,timestamp with time zone,NO
+tasks,tasker_id,uuid,YES
+tasks,accepted_at,timestamp with time zone,YES
+tasks,completed_at,timestamp with time zone,YES
+tasks,cancelled_at,timestamp with time zone,YES
+tasks,pricing_mode,text,NO
+tasks,offered_price,numeric,YES
+tasks,max_budget,numeric,YES
+tasks,agreed_price,numeric,YES
+tasks,price_agreed_at,timestamp with time zone,YES
+tasks,estimated_price,numeric,YES

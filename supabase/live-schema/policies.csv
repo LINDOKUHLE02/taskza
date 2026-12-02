@@ -1,2 +1,37 @@
-select tablename, policyname, cmd, qual, with_check
-from pg_policies where schemaname = 'public';
+tablename,policyname,cmd,qual,with_check
+profiles,Users read own profile,SELECT,(( SELECT auth.uid() AS uid) = id),null
+tasker_profiles,Taskers read own tasker profile,SELECT,(( SELECT auth.uid() AS uid) = user_id),null
+tasker_profiles,tasker_profiles_select_own,SELECT,(auth.uid() = user_id),null
+tasker_profiles,tasker_profiles_insert_own,INSERT,null,(auth.uid() = user_id)
+tasker_profiles,tasker_profiles_update_own,UPDATE,(auth.uid() = user_id),(auth.uid() = user_id)
+tasks,Customers can insert own tasks,INSERT,null,(customer_id = auth.uid())
+tasks,Customers can read own tasks,SELECT,(customer_id = auth.uid()),null
+tasks,Customers can update own pending tasks,UPDATE,((customer_id = auth.uid()) AND (status = 'pending'::text)),((customer_id = auth.uid()) AND (status = 'pending'::text))
+task_offers,Customers can view offers on own tasks,SELECT,"(EXISTS ( SELECT 1
+   FROM tasks t
+  WHERE ((t.id = task_offers.task_id) AND (t.customer_id = auth.uid()))))",null
+task_offers,Taskers can view own offers,SELECT,(tasker_id = auth.uid()),null
+tasks,Users can view their own tasks,SELECT,((auth.uid() = customer_id) OR (auth.uid() = tasker_id)),null
+tasks,Users can insert their own task,INSERT,null,(auth.uid() = customer_id)
+tasks,Users can update their own task,UPDATE,((auth.uid() = customer_id) OR (auth.uid() = tasker_id)),((auth.uid() = customer_id) OR (auth.uid() = tasker_id))
+notifications,Users can view own notifications,SELECT,(recipient_id = auth.uid()),null
+profiles,profiles_select_own,SELECT,(auth.uid() = id),null
+profiles,profiles_insert_own,INSERT,null,(auth.uid() = id)
+profiles,profiles_update_own,UPDATE,(auth.uid() = id),null
+administrators,administrators_read_own,SELECT,(user_id = ( SELECT auth.uid() AS uid)),null
+task_locations,task_locations_participants_read,SELECT,"(EXISTS ( SELECT 1
+   FROM tasks t
+  WHERE ((t.id = task_locations.task_id) AND ((t.customer_id = auth.uid()) OR (t.tasker_id = auth.uid())))))",null
+task_events,task_events_participants_read,SELECT,"(EXISTS ( SELECT 1
+   FROM tasks t
+  WHERE ((t.id = task_events.task_id) AND ((t.customer_id = auth.uid()) OR (t.tasker_id = auth.uid())))))",null
+task_incidents,task_incidents_participants_read,SELECT,"(EXISTS ( SELECT 1
+   FROM tasks t
+  WHERE ((t.id = task_incidents.task_id) AND ((t.customer_id = auth.uid()) OR (t.tasker_id = auth.uid())))))",null
+task_reviews,task_reviews_read,SELECT,((reviewer_id = auth.uid()) OR ((reviewee_id = auth.uid()) AND has_reviewed(task_id))),null
+task_messages,task_messages_participants_read,SELECT,"(EXISTS ( SELECT 1
+   FROM tasks t
+  WHERE ((t.id = task_messages.task_id) AND ((t.customer_id = ( SELECT auth.uid() AS uid)) OR (t.tasker_id = ( SELECT auth.uid() AS uid))) AND (t.status = ANY (ARRAY['accepted'::text, 'in_progress'::text, 'completed'::text, 'cancelled'::text])))))",null
+task_messages,task_messages_participants_send,INSERT,null,"((sender_id = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1
+   FROM tasks t
+  WHERE ((t.id = task_messages.task_id) AND ((t.customer_id = ( SELECT auth.uid() AS uid)) OR (t.tasker_id = ( SELECT auth.uid() AS uid))) AND (t.status = ANY (ARRAY['accepted'::text, 'in_progress'::text]))))))"
